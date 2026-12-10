@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import os
 import threading
 from contextlib import asynccontextmanager
 from typing import Any
@@ -48,11 +49,23 @@ DETECTION_CONFIG = DetectionConfig(
     min_persistence=CFG.suspicion_min_persistence,
     cooldown_frames=CFG.cooldown_frames,
 )
-VERIFIER = OllamaViolenceVerifier(
-    model=CFG.ollama_model,
-    base_url=CFG.ollama_url,
-    timeout_sec=CFG.ollama_timeout_sec,
-)
+if os.environ.get("GEMINI_API_KEY"):
+    # Alternativa en la nube a Ollama: se activa con GEMINI_API_KEY.
+    from incidentes.infrastructure.verification.gemini_verifier import (
+        GeminiViolenceVerifier,
+    )
+
+    VERIFIER = GeminiViolenceVerifier(
+        api_key=os.environ["GEMINI_API_KEY"],
+        model=os.environ.get("INCIDENTES_GEMINI_MODEL", "gemini-3.5-flash-lite"),
+        timeout_sec=CFG.ollama_timeout_sec,
+    )
+else:
+    VERIFIER = OllamaViolenceVerifier(
+        model=CFG.ollama_model,
+        base_url=CFG.ollama_url,
+        timeout_sec=CFG.ollama_timeout_sec,
+    )
 
 _DETECTORS: dict[str, YoloIncidentDetector] = {}
 _DETECTORS_LOCK = threading.Lock()
